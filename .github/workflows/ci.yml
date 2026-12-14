@@ -1,0 +1,39 @@
+name: Notification Service CI
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # FIX: the CI JDK now comes from .java-version (= 21), the same file
+      # developers use locally, instead of a hard-coded '17'.
+      - name: Setup Java (from .java-version)
+        uses: actions/setup-java@v4
+        with:
+          java-version-file: '.java-version'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Build and test
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build
+
+      - name: Smoke test - run the JAR on the same JDK
+        run: |
+          java -version
+          java -jar build/libs/notification-service-0.0.1-SNAPSHOT.jar
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: notification-service-artifact
+          path: build/libs/notification-service-0.0.1-SNAPSHOT.jar
+          retention-days: 3

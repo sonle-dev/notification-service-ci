@@ -1,0 +1,44 @@
+# Reproduces the incident: code compiled with JDK 21 (class file 65.0)
+# is executed by a Java 17 runtime (understands up to 61.0).
+# Manual trigger only, so it never breaks normal pushes.
+name: Reproduce UnsupportedClassVersionError
+
+on:
+  workflow_dispatch:
+
+jobs:
+  compile-with-java-21:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - run: |
+          chmod +x ./gradlew
+          ./gradlew bootJar
+          unzip -o -q build/libs/*.jar 'BOOT-INF/classes/*' -d inspect
+          echo "Class file major version:"
+          javap -v inspect/BOOT-INF/classes/com/quickbite/notification/NotificationServiceApplication.class | grep 'major version'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notification-jar
+          path: build/libs/
+
+  run-with-java-17:
+    needs: compile-with-java-21
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notification-jar
+      - name: Setup Java 17 (the misconfigured CI runtime)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Run the JAR -> UnsupportedClassVersionError expected
+        run: |
+          java -version
+          java -jar *.jar
